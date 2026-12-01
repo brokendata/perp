@@ -2,7 +2,7 @@
 
 **Cracked passwords. Clear patterns. Colourful reports.**
 
-perp (Password Excel(lent) Reporting Python) is a tool for extracting information
+PERP (Password Excel(lent) Reporting Python) is a tool for extracting information
 from hashcat or john potfiles and generates a dashboard report (exportable to Excel),
 providing a holistic and eye catching visual representation of cracked passwords and
 patterns contained in them. Plaintext password lists are supported too.
