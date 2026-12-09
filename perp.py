@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Password Excel(lent) Reporting Python: offline password analysis (perp 1.1)."""
+"""Password Excel(lent) Reporting Python: offline password analysis (perp 1.2)."""
 from __future__ import annotations
 
 import argparse
@@ -15,8 +15,10 @@ from datetime import datetime
 from pathlib import Path
 from potfile_parser import PARSER_REVISION, parse_record
 from hash_types import PLAINTEXT, identify_hash_type, normalize_hint
+from potfile_io import is_potfile, source_lines
+from terminal_ui import TerminalUI, safe_text
 
-VERSION = "1.1"
+VERSION = "1.2"
 PRODUCT_NAME = "Password Excel(lent) Reporting Python"
 INPUT_EXTENSIONS = {".txt", ".pot", ".potfile"}
 OUTPUT_NAMES = {"hashcatmasks.txt", "passwords.csv", "masks.csv", "summary.json", "accounts.csv", "password_history.csv", "credential_reuse.csv", "candidate_seeds.txt"}
@@ -36,9 +38,9 @@ def discover(paths: list[str], recursive: bool = False) -> list[Path]:
             for path in candidates:
                 if not path.is_file():
                     continue
-                if match.is_dir() and (path.suffix.lower() not in INPUT_EXTENSIONS or
+                if match.is_dir() and ((path.suffix.lower() not in INPUT_EXTENSIONS and not is_potfile(path)) or
                                        path.name.lower() in OUTPUT_NAMES or
-                                       any(p.lower().startswith("results-") for p in path.relative_to(match).parts[:-1])):
+                                       any(p.lower().startswith(("results-", ".potofgold-")) for p in path.relative_to(match).parts[:-1])):
                     continue
                 resolved = path.resolve()
                 found[str(resolved)] = resolved
@@ -48,43 +50,50 @@ def discover(paths: list[str], recursive: bool = False) -> list[Path]:
 
 
 def records(path: Path, input_format: str, encoding: str, separator: bytes, field: int | None,
-            *, with_hash_type=False, hash_type='auto', with_hash=False, inventory_types=None):
+            *, with_hash_type=False, hash_type='auto', with_hash=False, inventory_types=None, hygiene=None, on_read=None):
     fmt = input_format
     if fmt == "auto":
-        fmt = "potfile" if path.suffix.lower() in {".pot", ".potfile"} else "plaintext"
-    # Binary lines prevent newline conversion and preserve spaces and arbitrary potfile bytes.
-    with path.open("rb") as stream:
-        for number, line in enumerate(stream, 1):
-            if line.endswith(b"\n"):
-                line = line[:-1].removesuffix(b"\r")
-            if number == 1:
-                line = line.removeprefix(b"\xef\xbb\xbf")
-            hashed = None
-            if fmt in {"potfile", "hashcat", "john", "hashcat-show"}:
-                if not line:
-                    continue
+        fmt = "potfile" if is_potfile(path) else "plaintext"
+    for number, line, original, info in source_lines(path):
+        if on_read:
+            on_read(len(original))
+        if hygiene is not None:
+            hygiene.update(info)
+        hashed = None
+        if fmt in {"potfile", "hashcat", "john", "hashcat-show"}:
+            if not line:
+                continue
+            try:
+                if fmt == 'hashcat-show':
+                    if field is not None:
+                        raise ValueError('hashcat-show uses username:hash:password; do not combine with --password-field')
+                    username, boundary, line = line.partition(separator)
+                    if not boundary or not username or any(c < 32 for c in username):
+                        raise ValueError('Expected username:hash:password from --show --username')
+                dialect = 'hashcat' if fmt == 'hashcat-show' else fmt if fmt in {'hashcat', 'john'} else 'auto'
+                hashed, raw = parse_record(line, separator, field, dialect)
+                type_name, type_basis = identify_hash_type(hashed, hash_type)
+                if type_basis == 'unknown' and inventory_types:
+                    inferred = inventory_types.get(hashed.decode('ascii', errors='replace').lower())
+                    if inferred:
+                        type_name, type_basis = inferred, 'inventory'
+            except ValueError as error:
+                raise ValueError(f"{path.name}:{number}: {error}") from error
+        else:
+            # Hex wordlists are reversible byte exports, including newline passwords.
+            if fmt == 'hex-wordlist':
                 try:
-                    if fmt == 'hashcat-show':
-                        if field is not None:
-                            raise ValueError('hashcat-show uses username:hash:password; do not combine with --password-field')
-                        username, boundary, line = line.partition(separator)
-                        if not boundary or not username or any(c < 32 for c in username):
-                            raise ValueError('Expected username:hash:password from --show --username')
-                    dialect = 'hashcat' if fmt == 'hashcat-show' else fmt if fmt in {'hashcat', 'john'} else 'auto'
-                    hashed, raw = parse_record(line, separator, field, dialect)
-                    type_name, type_basis = identify_hash_type(hashed, hash_type)
-                    if type_basis == 'unknown' and inventory_types:
-                        inferred = inventory_types.get(hashed.decode('ascii', errors='replace').lower())
-                        if inferred:
-                            type_name, type_basis = inferred, 'inventory'
+                    if not re.fullmatch(rb'(?:[0-9a-fA-F]{2})*', line):
+                        raise ValueError('expected even-length hexadecimal bytes')
+                    raw = bytes.fromhex(line.decode('ascii'))
                 except ValueError as error:
-                    raise ValueError(f"{path.name}:{number}: {error}") from error
+                    raise ValueError(f'{path.name}:{number}: invalid hex wordlist: {error}') from error
             else:
                 # Plaintext is literal, including $HEX[] strings and empty passwords.
                 raw = line
-                type_name, type_basis = PLAINTEXT, 'plaintext'
-            detail = (number, raw, fmt, type_name, type_basis)
-            yield detail+(hashed,) if with_hash else detail if with_hash_type else (number, raw, fmt)
+            type_name, type_basis = PLAINTEXT, 'plaintext'
+        detail = (number, raw, fmt, type_name, type_basis)
+        yield detail+(hashed,) if with_hash else detail if with_hash_type else (number, raw, fmt)
 
 
 def character_set_profile(row: dict) -> str:
@@ -130,11 +139,23 @@ def ranked(counter: Counter) -> list[dict]:
 
 
 def collect(files: list[Path], fmt: str, encoding: str, separator: bytes, field: int, hash_type='auto',
-            *, recovery_records=None, inventory_types=None, allow_empty=False):
+            *, recovery_records=None, inventory_types=None, allow_empty=False, on_progress=None):
+    completed = 0
+    last_report = 0
+    total_bytes = 2 * sum(path.stat().st_size for path in files) if on_progress else 0
+    def advance(amount, force=False):
+        nonlocal completed, last_report
+        completed += amount
+        if on_progress and (force or completed - last_report >= 65536):
+            on_progress({'phase': 'analyse', 'label': 'Reading and analysing inputs (two passes)',
+                         'completed': completed, 'total': total_bytes})
+            last_report = completed
+    if on_progress and files:
+        advance(0, force=True)
     hash_type = normalize_hint(hash_type)
     rows, sources = [], []
     frequencies, masks, lengths, patterns, types, profiles = (Counter() for _ in range(6))
-    hash_types, type_bases = Counter(), Counter()
+    hash_types, type_bases, hygiene = Counter(), Counter(), Counter()
     for path in files:
         count = 0
         # Digest identifies the exact input without copying the potfile into the output.
@@ -142,9 +163,11 @@ def collect(files: list[Path], fmt: str, encoding: str, separator: bytes, field:
         with path.open("rb") as stream:
             for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                 digest.update(chunk)
-        actual_format = ("potfile" if path.suffix.lower() in {".pot", ".potfile"} else "plaintext") if fmt == "auto" else fmt
+                if on_progress:
+                    advance(len(chunk))
+        actual_format = ("potfile" if is_potfile(path) else "plaintext") if fmt == "auto" else fmt
         for number, raw, actual_format, type_name, type_basis, hashed in records(
-                path, fmt, encoding, separator, field, with_hash=True, hash_type=hash_type, inventory_types=inventory_types):
+                path, fmt, encoding, separator, field, with_hash=True, hash_type=hash_type, inventory_types=inventory_types, hygiene=hygiene, on_read=advance if on_progress else None):
             row = analyze(raw, encoding)
             row.update(source=str(path), line=number)
             row.update(hash_type=type_name, hash_type_basis=type_basis)
@@ -162,6 +185,8 @@ def collect(files: list[Path], fmt: str, encoding: str, separator: bytes, field:
             for key in ("upper", "lower", "digit", "special", "other_byte"):
                 types[key] += int(row[key] > 0)
             count += 1
+        if on_progress:
+            advance(0, force=True)
         sources.append({"path": str(path), "format": actual_format, "records": count, "sha256": digest.hexdigest()})
     if not rows and not allow_empty:
         raise ValueError("The selected inputs contain no password records.")
@@ -175,7 +200,7 @@ def collect(files: list[Path], fmt: str, encoding: str, separator: bytes, field:
                "masks": ranked(masks), "patterns": ranked(patterns), "character_types": ranked(types),
                "character_set_profiles": ranked(profiles),
                "hash_types": ranked(hash_types), "hash_type_bases": ranked(type_bases),
-               "hash_type_hint": hash_type,
+               "hash_type_hint": hash_type, "input_hygiene": dict(hygiene),
                "top_passwords": [{"label": analyze(k, encoding)["password"], "count": v}
                                  for k, v in sorted(frequencies.items(), key=lambda p: (-p[1], p[0]))[:20]]}
     return rows, summary
@@ -210,7 +235,10 @@ def write_csv(path: Path, rows: list[dict], fields: list[str]):
 
 
 def write_results(rows, summary, output_root: Path, excel=False, attackforge=False, account_context=None, evidence=(),
-                  account_risk=None, candidate_seeds=None) -> Path:
+                  account_risk=None, candidate_seeds=None, on_progress=None) -> Path:
+    def report(phase, label):
+        if on_progress:
+            on_progress({'phase': phase, 'label': label})
     if account_risk is not None:
         summary['account_risk'] = account_risk
     summary['candidate_seeds_exported'] = candidate_seeds is not None
@@ -230,9 +258,12 @@ def write_results(rows, summary, output_root: Path, excel=False, attackforge=Fal
             counter += 1
     try:
         if excel:
+            report('excel', 'Exporting Excel workbook')
             from excel_export import write_excel
             write_excel(result / 'password_report.xlsx', rows, summary)
+        report('html', 'Rendering standalone HTML dashboard')
         (result / "password_report.html").write_text(dashboard(rows, summary), encoding="utf-8")
+        report('exports', 'Writing JSON, CSV, and Hashcat masks')
         (result / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
         write_csv(result / "passwords.csv", rows, list(rows[0]) if rows else PASSWORD_FIELDS)
         write_csv(result / "masks.csv", summary["masks"], ["label", "count"])
@@ -254,6 +285,7 @@ def write_results(rows, summary, output_root: Path, excel=False, attackforge=Fal
         if candidate_seeds is not None:
             (result/'candidate_seeds.txt').write_bytes(b'\n'.join(candidate_seeds)+(b'\n' if candidate_seeds else b''))
         if attackforge:
+            report('attackforge', 'Preparing local AttackForge review bundle')
             from attackforge_export import write_attackforge_bundle
             write_attackforge_bundle(result, account_context, evidence)
     except Exception:
@@ -268,7 +300,9 @@ def main(argv=None) -> int:
     parser.add_argument("--version", action="version", version=f"perp {VERSION}")
     parser.add_argument("-r", "--recursive", action="store_true", help="Recurse into input directories")
     parser.add_argument("-o", "--output-root", type=Path, default=Path.cwd(), help="Parent of a new results-timestamp folder")
-    parser.add_argument("--format", choices=["auto", "plaintext", "potfile", "hashcat", "john", "hashcat-show"], default="auto")
+    parser.add_argument("--format", choices=["auto", "plaintext", "potfile", "hashcat", "john", "hashcat-show", "hex-wordlist"], default="auto")
+    parser.add_argument('--potofgold-run', type=Path, help='Verified potofgold export directory; no sibling-project import or subprocess required')
+    parser.add_argument('--potofgold-view', choices=('entries', 'passwords'), default='entries', help='Report merged entries or lossless unique passwords from --potofgold-run')
     parser.add_argument('--inventory', action='append', type=Path, default=[], help='NTDS/secretsdump text inventory; repeatable (not binary NTDS.dit)')
     parser.add_argument('--inventory-domain', help='Domain scope for unqualified inventory names; otherwise scoped per file')
     parser.add_argument('--directory-context', type=Path, help='Directory CSV joined by domain,RID with confirmed roles/status/age/ownership')
@@ -282,10 +316,22 @@ def main(argv=None) -> int:
     parser.add_argument("--attackforge", action="store_true", help="Prepare a local AttackForge review bundle; no upload")
     parser.add_argument("--account-context", type=Path, help="CSV linking original source/line to confirmed account/asset/role context (with --attackforge)")
     parser.add_argument("--evidence", action="append", default=[], type=Path, help="Screenshot/image to include for consultant review (repeatable, with --attackforge)")
+    banners = parser.add_mutually_exclusive_group()
+    banners.add_argument('--banner', action='store_true', help='Show the logo and version; can be used alone')
+    banners.add_argument('--no-banner', action='store_true', help='Hide terminal artwork while keeping progress')
+    parser.add_argument('--no-colour', '--no-color', action='store_true', help='Disable ANSI colours; honours NO_COLOR')
     args = parser.parse_args(argv)
+    standalone_banner = args.banner and not args.inputs and not args.inventory and not args.potofgold_run
+    ui = TerminalUI(no_banner=args.no_banner, no_colour=args.no_colour,
+                    stream=sys.stdout if standalone_banner else None)
+    if args.banner:
+        ui.banner_enabled = True
+    ui.banner(VERSION)
+    if standalone_banner:
+        return 0
     try:
-        if not args.inputs and not args.inventory:
-            raise ValueError('Supply recovery inputs or --inventory')
+        if not args.inputs and not args.inventory and not args.potofgold_run:
+            raise ValueError('Supply recovery inputs, --inventory, or --potofgold-run')
         if not args.inventory and (args.inventory_domain or args.directory_context or args.snapshot_time or args.export_seeds):
             raise ValueError('Inventory options and --export-seeds require --inventory')
         if (args.account_context or args.evidence) and not args.attackforge:
@@ -301,25 +347,46 @@ def main(argv=None) -> int:
             raise ValueError('hashcat-show cannot be combined with --password-field')
         if "A\n".encode(args.encoding) != b"A\n":
             raise ValueError("Input encoding must be ASCII-compatible; convert UTF-16/32 files to UTF-8 first.")
+        preprocessing = None
+        if args.potofgold_run:
+            if args.inputs or args.format != 'auto' or args.separator != ':' or args.password_field is not None:
+                raise ValueError('--potofgold-run supplies inputs, format, separator, and field from its manifest; do not override them')
+            ui.update({'phase': 'preprocess', 'label': 'Verifying potofgold export manifest'})
+            from potofgold_bridge import resolve_run
+            selected, args.format, separator, args.password_field, preprocessing = resolve_run(args.potofgold_run, args.potofgold_view)
+            args.inputs = [str(selected)]
+        else:
+            separator = args.separator.encode('utf-8')
+            if args.potofgold_view != 'entries':
+                raise ValueError('--potofgold-view requires --potofgold-run')
         fmt = args.format
         inventory, type_map, recoveries = None, None, []
         if args.inventory:
             from account_inventory import load_inventory, load_directory_context, inventory_type_map, correlate
+            ui.update({'phase': 'inventory', 'label': 'Loading account inventory and directory context'})
             inventory = load_inventory(args.inventory, args.inventory_domain)
             load_directory_context(inventory, args.directory_context)
             type_map = inventory_type_map(inventory)
         files = discover(args.inputs, args.recursive) if args.inputs else []
         if inventory and any(Path(source['path']) in files for source in inventory['sources']):
             raise ValueError('Inventory/context files must not also be supplied as recovery inputs')
-        rows, summary = collect(files, fmt, args.encoding, args.separator.encode("utf-8"), args.password_field, args.hash_type,
-                                recovery_records=recoveries if inventory else None, inventory_types=type_map, allow_empty=bool(inventory))
+        rows, summary = collect(files, fmt, args.encoding, separator, args.password_field, args.hash_type,
+                                recovery_records=recoveries if inventory else None, inventory_types=type_map, allow_empty=bool(inventory), on_progress=ui.update)
+        if preprocessing is not None:
+            summary['preprocessing'] = preprocessing
+        if inventory:
+            ui.update({'phase': 'correlate', 'label': 'Verifying NT matches and correlating account risk'})
         risk, seeds = correlate(inventory, recoveries, args.encoding, args.snapshot_time) if inventory else (None, None)
         result = write_results(rows, summary, args.output_root, excel=args.excel, attackforge=args.attackforge,
                                account_context=args.account_context, evidence=args.evidence, account_risk=risk,
-                               candidate_seeds=seeds if args.export_seeds else None)
+                               candidate_seeds=seeds if args.export_seeds else None, on_progress=ui.update)
+    except KeyboardInterrupt:
+        ui.error('Cancelled')
+        return 130
     except (ValueError, OSError, LookupError, csv.Error) as error:
-        print(f"perp: {error}", file=sys.stderr)
+        ui.error(error)
         return 1
+    ui.done('Report complete')
     print(f"{PRODUCT_NAME} (perp {VERSION}): {summary['total']:,} records, {summary['unique']:,} unique passwords")
     print(f"Report: {result / 'password_report.html'}")
     if risk is not None:

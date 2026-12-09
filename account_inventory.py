@@ -6,6 +6,7 @@ import hashlib
 from pathlib import Path
 import re
 import struct
+from potfile_io import validate_byte_input
 
 EMPTY_LM = 'aad3b435b51404eeaad3b435b51404ee'
 EMPTY_NT = '31d6cfe0d16ae931b73c59d7e0c089c0'
@@ -77,6 +78,7 @@ def load_inventory(paths, domain=None):
     accounts, credentials, sources = {}, {}, []
     unique_paths = list(dict.fromkeys(Path(path).resolve() for path in paths))
     for number, path in enumerate(unique_paths, 1):
+        validate_byte_input(path)
         source_id = f'inventory-{number:03d}'
         count = 0
         with path.open(encoding='utf-8-sig') as stream:
@@ -142,6 +144,7 @@ def load_inventory(paths, domain=None):
 def load_directory_context(inventory, path):
     if not path:
         return
+    validate_byte_input(path)
     seen = set()
     with Path(path).open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.DictReader(stream)

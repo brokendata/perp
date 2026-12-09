@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2
+
+- README mask-letter logo and reproducible synthetic terminal GIF/asciicast.
+- Versioned terminal banner, two-pass input progress, and report export phases.
+- `--banner`, `--no-banner`, and `--no-colour` / `--no-color` with `NO_COLOR`
+  support and plain redirected output.
+
+- Independent potofgold cleanup integration through versioned manifests, verified
+  artifact checksums, and preserved parsing settings.
+- Distinct-entry or lossless unique-password report modes, with preprocessing
+  counts and frequency semantics recorded in summary JSON.
+- Shared byte-preserving input safeguards, early UTF-16/32 BOM rejection, and
+  automatic recognition of potfile backup names.
+- Direct hex-wordlist input for exact binary-byte, newline, and empty passwords.
+
 ## 1.1
 
 - Account-inventory mode for NTDS/secretsdump text exports, including enabled,

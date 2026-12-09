@@ -10,6 +10,14 @@ __pycache__/
 results-*/
 *.pot
 *.potfile
+*.pot.*
+*.potfile.*
+.potofgold-*/
+passwords.hex.txt
+normalization.json
+export.json
+rejected.jsonl
+run.log
 rockyou.txt
 rockyou.txt.gz
 passwords.csv
@@ -60,3 +68,6 @@ candidate_seeds.txt
 Thumbs.db
 .idea/
 .vscode/
+
+# Reviewed synthetic terminal fixture
+!/sample/terminal/recovery.potfile

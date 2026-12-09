@@ -1,6 +1,6 @@
 # Account inventory reporting
 
-perp 1.1 correlates a current/history account inventory with recovered passwords
+perp correlates a current/history account inventory with recovered passwords
 offline. It does not connect to a domain controller, attempt logins, extract a
 binary database, or launch cracking tools.
 
@@ -18,6 +18,11 @@ Use one coherent inventory snapshot. Binary `NTDS.dit` needs separate extraction
 with an appropriate tool and key material; it is not a text input for perp.
 Keep account inventories and recovery files outside the project or in ignored
 `inputs/`. Never commit actual assessment inputs to the public sample folders.
+
+Inventory and directory CSV imports require UTF-8 text. BOM-marked UTF-16/32
+is rejected before parsing; [normalize a copy with potofgold](potofgold-workflow.md)
+first. A potofgold lossless password export can supply candidates through
+`--potofgold-run DIR --potofgold-view passwords`; matching still verifies NT hashes.
 
 ## Inventory format
 

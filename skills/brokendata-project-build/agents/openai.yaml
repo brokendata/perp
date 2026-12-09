@@ -1,0 +1,4 @@
+interface:
+  display_name: "Brokendata Project Build"
+  short_description: "Consistent branding, demos, builds, and releases"
+  default_prompt: "Use $brokendata-project-build to build or update this tool with consistent branding, documentation, demos, and release packaging."

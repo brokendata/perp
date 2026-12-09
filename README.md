@@ -1,3 +1,5 @@
+![perp — mask-letter logo](docs/branding/perp-logo.png)
+
 # 🔐 Password Excel(lent) Reporting Python
 
 **Cracked passwords. Clear patterns. Colourful reports.**
@@ -9,16 +11,16 @@ patterns contained in them. Plaintext password lists are supported too.
 
 [🚀 Quick start](#quick-start) · [⚙️ Options](#options) · [📊 Screenshots](#see-it-in-action) · [🔗 AttackForge](#attackforge) · [📜 History](#history)
 
-## Release 1.1
+## Release 1.2
 
-Account-aware password reporting, offline on Linux, macOS, and Windows.
+Independent cleanup and reporting, offline on Linux, macOS, and Windows.
 Requires Python 3.10+; Excel export remains optional.
 
-- 📊 **Measure exposure:** enabled, disabled, and unknown-status account recovery, with current/history separation.
-- 🔎 **Find reuse:** shared current credentials, disabled-to-enabled links, and historical-to-current matches.
-- 📁 **Keep the evidence:** LM-half tracking, confirmed directory roles, CSV/JSON exports, and account sheets in Excel.
-- 🔗 **Continue the assessment:** explicit candidate-seed exports and account-aware AttackForge drafts.
-- 🎨 **Explore the patterns:** interactive offline charts, record search, light/dark themes, and Hashcat masks.
+- 🖥️ **Terminal identity:** mask-letter banner, running version, real progress, and optional plain output.
+- 🪙 **Bring clean inputs:** import standalone potofgold runs with checked output hashes and saved parsing settings.
+- 🧬 **Keep password bytes intact:** lossless hex-wordlist input and shared BOM/record-ending safeguards.
+- 📊 **Measure account exposure:** enabled/disabled recovery, password history, credential reuse, and LM tracking.
+- 🎨 **Explore and export:** interactive offline charts, light/dark themes, Excel, and AttackForge review bundles.
 
 [Full changelog](CHANGELOG.md)
 
@@ -35,6 +37,24 @@ python3 ./perp.py ./hashcat.potfile --format hashcat --output-root ./reports
 Open `password_report.html` in the new `results-*` folder. Standard reports need
 no additional Python packages, server, or internet connection.
 On Windows, use `python` instead of `python3`.
+
+## Terminal preview
+
+![perp banner, progress, and command options](docs/media/terminal-demo.gif)
+
+```bash
+python3 perp.py --banner
+python3 perp.py ./sample/terminal/recovery.potfile --format hashcat
+python3 perp.py ./sample/terminal/recovery.potfile --format hashcat --no-banner --no-colour
+```
+
+Interactive runs show the mask-letter banner, version, and progress on stderr.
+`--no-banner` hides the artwork; `--no-colour` (also `--no-color`) and a nonempty
+`NO_COLOR` disable ANSI colours. Redirected output is plain text. Progress counts
+both the input fingerprinting and analysis passes; report export shows its phase.
+
+The animation uses the [synthetic fixture](sample/terminal/README.md), with playback
+paced for readability. [Download the asciicast](docs/media/terminal-demo.cast).
 
 ## Installation
 
@@ -114,6 +134,21 @@ python3 ./perp.py ./ntlm.potfile --format hashcat --hash-type NTLM
 
 RockYou is available separately; see [External wordlists](WORDLISTS.md).
 
+## 🪙 Cleanup with potofgold
+
+Use **potofgold** as the separate cleanup project for deduplication, rejected-record
+review, and copy-based encoding/line-ending normalization. perp also accepts
+original potfiles directly.
+
+```bash
+python3 ../potofgold/potofgold.py ./inputs --format hashcat --output-root ./cleaned
+python3 ./perp.py --potofgold-run ./cleaned/results-TIMESTAMP
+```
+
+The default imports distinct potfile entries. Add `--potofgold-view passwords`
+for each distinct password once, using the lossless hex export. Original duplicate
+frequencies are removed. [Workflow and normalization guidance](docs/potofgold-workflow.md).
+
 ## Account inventory workflow
 
 Provide a complete **NTDS/secretsdump text export** as the baseline, then add
@@ -152,10 +187,12 @@ python3 perp.py INPUT [INPUT ...] [OPTIONS]
 
 | Argument / option | Purpose | Default |
 | --- | --- | --- |
-| `INPUT [INPUT ...]` | Recovery files, directories, or quoted wildcard patterns. | Required unless `--inventory` is supplied |
+| `INPUT [INPUT ...]` | Recovery files, directories, or quoted wildcard patterns. | Required unless `--inventory` or `--potofgold-run` is supplied |
 | `-r`, `--recursive` | Include subdirectories when scanning directories. | Off |
 | `-o PATH`, `--output-root PATH` | Create a new timestamped result folder under this path. | Current directory |
-| `--format FORMAT` | Input dialect: `auto`, `plaintext`, `potfile`, `hashcat`, `john`, or `hashcat-show`. | `auto` |
+| `--format FORMAT` | Input dialect: `auto`, `plaintext`, `potfile`, `hashcat`, `john`, `hashcat-show`, or `hex-wordlist`. | `auto` |
+| `--potofgold-run DIR` | Import a standalone potofgold run using its manifest and verified artifact checksum. | None |
+| `--potofgold-view entries\|passwords` | Import distinct potfile entries or distinct password bytes. | `entries` |
 | `--inventory FILE` | NTDS/secretsdump text inventory; repeatable. | None |
 | `--inventory-domain DOMAIN` | Domain scope for unqualified inventory names. | Separate scope per file |
 | `--directory-context CSV` | Confirmed account roles, status, assets, owners, and timestamps, joined by domain/RID. | None |
@@ -169,6 +206,9 @@ python3 perp.py INPUT [INPUT ...] [OPTIONS]
 | `--attackforge` | Prepare a local AttackForge review bundle. | Off |
 | `--account-context CSV` | Map source records to confirmed accounts, assets, and roles; requires `--attackforge`. | None |
 | `--evidence IMAGE` | Attach a PNG, JPEG, or WebP for review; repeatable, requires `--attackforge`. | None |
+| `--banner` | Show the mask-letter logo and version; can be used alone. | Automatic only in terminals |
+| `--no-banner` | Hide artwork while retaining progress and results. | Off |
+| `--no-colour`, `--no-color` | Disable ANSI colours; honours `NO_COLOR`. | Auto-detect terminal |
 | `--version` | Print the version and exit. | — |
 | `-h`, `--help` | Show command-line help and exit. | — |
 
@@ -176,7 +216,8 @@ python3 perp.py INPUT [INPUT ...] [OPTIONS]
 
 | Format | Use it for |
 | --- | --- |
-| `auto` | `.pot` / `.potfile` files use conservative potfile parsing; other extensions are plaintext. |
+| `auto` | `.pot` / `.potfile` files and their backup-name variants use conservative potfile parsing; other extensions are plaintext. |
+| `hex-wordlist` | One hex-encoded password per line; blank means empty. Useful for lossless potofgold exports. |
 | `plaintext` | One literal password per line, preserving spaces, colons, and empty passwords. |
 | `potfile` | Recognized Kerberos and NetNTLM layouts, or unambiguous `hash:password` records. |
 | `hashcat` | Canonical Hashcat potfiles, including internal hash separators and `$HEX[]` passwords. |
@@ -188,9 +229,10 @@ genuine potfiles, not arbitrary `--show` exports. For a known `hash:salt:passwor
 layout, `--password-field 2` selects everything after the second separator.
 Normalize exports with trailing metadata before processing them.
 
-Directory scans select `.txt`, `.pot`, and `.potfile` inputs and skip previous
-`results-*` folders and known output text files. Explicit paths accept any extension.
-Use an ASCII-compatible encoding; convert UTF-16/32 input to UTF-8 first.
+Directory scans select `.txt`, `.pot`, `.potfile`, and potfile backup-name variants
+and skip previous `results-*` folders, `.potofgold-*` staging folders, and known output text files. Explicit paths accept any extension.
+Use an ASCII-compatible encoding; BOM-marked UTF-16/32 is rejected early.
+[Normalize copies with potofgold](docs/potofgold-workflow.md) before importing text exports.
 
 ### Hash / credential types
 
@@ -351,3 +393,13 @@ python3 -m unittest discover -s tests -v
 
 [Changelog](CHANGELOG.md) · [Sample files](sample/README.md) · [External wordlists](WORDLISTS.md)
 
+
+## Development guidance
+
+See the [cross-project build guidance](docs/PROJECT_GUIDELINES.md) for consistent
+branding, CLI/GUI behaviour, demos, and releases across Brokendata tools.
+
+Rebuild the README logo and terminal media with
+`python3 scripts/build_terminal_demo.py`. Only the media builder needs Pillow:
+use `sudo apt install python3-pil` on Kali, or install `Pillow` in a development
+virtual environment on macOS/Windows. Standard perp reports need no extra package.

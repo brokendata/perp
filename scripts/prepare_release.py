@@ -9,7 +9,18 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     '.gitignore', 'README.md', 'CHANGELOG.md', 'WORDLISTS.md',
-    'perp.py', 'potfile_parser.py', 'hash_types.py', 'dashboard_renderer.py', 'excel_export.py',
+    'perp.py', 'terminal_ui.py', 'tests/test_terminal_ui.py',
+    'scripts/build_terminal_demo.py', 'docs/branding/perp-logo.png',
+    'docs/media/terminal-demo.gif', 'docs/media/terminal-demo.cast',
+    'sample/terminal/README.md', 'sample/terminal/recovery.potfile',
+    'docs/PROJECT_GUIDELINES.md',
+    'skills/brokendata-project-build/SKILL.md',
+    'skills/brokendata-project-build/agents/openai.yaml',
+    'skills/brokendata-project-build/references/project-guidelines.md',
+    'skills/brokendata-project-build/references/projects.md',
+    'skills/brokendata-project-build/references/new-project.md',
+    'potfile_parser.py', 'potfile_io.py', 'potofgold_bridge.py',
+    'docs/potofgold-workflow.md', 'tests/test_potfile_io.py', 'tests/test_potofgold_bridge.py', 'hash_types.py', 'dashboard_renderer.py', 'excel_export.py',
     'account_inventory.py', 'account_dashboard.py', 'docs/account-inventory.md', 'scripts/build_account_sample.py',
     'attackforge_export.py', 'requirements-excel.txt', 'scripts/prepare_release.py',
     'web/logo.txt', 'web/dashboard.html', 'web/dashboard.css',
@@ -63,6 +74,10 @@ def main():
             if not data.startswith(b'\x89PNG\r\n\x1a\n'):
                 raise ValueError(f'Invalid screenshot PNG: {name}')
             texts = []  # Screenshots also require visual review.
+        elif path.suffix == '.gif':
+            if not data.startswith((b'GIF87a', b'GIF89a')):
+                raise ValueError(f'Invalid terminal GIF: {name}')
+            texts = []  # Rebuilt only from the reviewed synthetic fixture.
         elif path.suffix == '.xlsx':
             with ZipFile(io.BytesIO(data)) as workbook:
                 texts = [workbook.read(item).decode('utf-8') for item in workbook.namelist()
@@ -99,7 +114,20 @@ def main():
     }
     (output / f'perp-{VERSION}-manifest.json').write_text(
         json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    skill_prefix = 'skills/brokendata-project-build/'
+    skill_path = output / 'brokendata-project-build-skill.zip'
+    skill_contents = {name[len('skills/'):]: data for name, data in contents.items()
+                      if name.startswith(skill_prefix)}
+    with ZipFile(skill_path, 'w', compression=ZIP_DEFLATED) as archive:
+        for name, data in sorted(skill_contents.items()):
+            archive.writestr(name, data)
+    with ZipFile(skill_path) as archive:
+        assert archive.testzip() is None
+        assert len(archive.namelist()) == len(skill_contents)
+        for name, data in skill_contents.items():
+            assert archive.read(name) == data
     print(f'Prepared {archive_path.name}: {len(FILES)} allowlisted files; no upload performed.')
+    print(f'Prepared {skill_path.name}: {len(skill_contents)} skill files.')
 
 
 if __name__ == '__main__':
