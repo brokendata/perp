@@ -13,12 +13,27 @@ import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from potfile_parser import PARSER_REVISION, parse_record
-from hash_types import PLAINTEXT, identify_hash_type, normalize_hint
-from potfile_io import is_potfile, source_lines
-from terminal_ui import TerminalUI, safe_text
+if __package__:
+    from .potfile_parser import PARSER_REVISION, parse_record
+else:
+    from potfile_parser import PARSER_REVISION, parse_record
+if __package__:
+    from .hash_types import PLAINTEXT, identify_hash_type, normalize_hint
+else:
+    from hash_types import PLAINTEXT, identify_hash_type, normalize_hint
+if __package__:
+    from .potfile_io import is_potfile, source_lines
+else:
+    from potfile_io import is_potfile, source_lines
+if __package__:
+    from .terminal_ui import TerminalUI, safe_text
+else:
+    from terminal_ui import TerminalUI, safe_text
 
-VERSION = "1.2"
+if __package__:
+    from ._version import __version__ as VERSION
+else:
+    from _version import __version__ as VERSION
 PRODUCT_NAME = "Password Excel(lent) Reporting Python"
 INPUT_EXTENSIONS = {".txt", ".pot", ".potfile"}
 OUTPUT_NAMES = {"hashcatmasks.txt", "passwords.csv", "masks.csv", "summary.json", "accounts.csv", "password_history.csv", "credential_reuse.csv", "candidate_seeds.txt"}
@@ -212,12 +227,18 @@ def escape(value) -> str:
 
 def dashboard(rows, summary):
     # Analysis can be imported independently of the report renderer and assets.
-    from dashboard_renderer import dashboard as render_dashboard
+    if __package__:
+        from .dashboard_renderer import dashboard as render_dashboard
+    else:
+        from dashboard_renderer import dashboard as render_dashboard
     return render_dashboard(rows, summary)
 
 
 def chart(title, items, total, limit=15):
-    from dashboard_renderer import chart as render_chart
+    if __package__:
+        from .dashboard_renderer import chart as render_chart
+    else:
+        from dashboard_renderer import chart as render_chart
     return render_chart(title, items, total, limit)
 
 
@@ -243,7 +264,10 @@ def write_results(rows, summary, output_root: Path, excel=False, attackforge=Fal
         summary['account_risk'] = account_risk
     summary['candidate_seeds_exported'] = candidate_seeds is not None
     if excel:
-        from excel_export import validate_export
+        if __package__:
+            from .excel_export import validate_export
+        else:
+            from excel_export import validate_export
         validate_export(rows, summary)
     summary['excel_export'] = bool(excel)
     output_root.mkdir(parents=True, exist_ok=True)
@@ -259,7 +283,10 @@ def write_results(rows, summary, output_root: Path, excel=False, attackforge=Fal
     try:
         if excel:
             report('excel', 'Exporting Excel workbook')
-            from excel_export import write_excel
+            if __package__:
+                from .excel_export import write_excel
+            else:
+                from excel_export import write_excel
             write_excel(result / 'password_report.xlsx', rows, summary)
         report('html', 'Rendering standalone HTML dashboard')
         (result / "password_report.html").write_text(dashboard(rows, summary), encoding="utf-8")
@@ -272,7 +299,10 @@ def write_results(rows, summary, output_root: Path, excel=False, attackforge=Fal
         (result / "HashcatMasks.hcmask").write_text(content, encoding="ascii")
         (result / "HashcatMasks.txt").write_text(content, encoding="ascii")
         if account_risk is not None:
-            from account_inventory import account_csv_rows
+            if __package__:
+                from .account_inventory import account_csv_rows
+            else:
+                from account_inventory import account_csv_rows
             (result/'account_risk.json').write_text(json.dumps(account_risk, indent=2)+'\n', encoding='utf-8')
             accounts = account_csv_rows(account_risk)
             write_csv(result/'accounts.csv', accounts, list(accounts[0]))
@@ -286,7 +316,10 @@ def write_results(rows, summary, output_root: Path, excel=False, attackforge=Fal
             (result/'candidate_seeds.txt').write_bytes(b'\n'.join(candidate_seeds)+(b'\n' if candidate_seeds else b''))
         if attackforge:
             report('attackforge', 'Preparing local AttackForge review bundle')
-            from attackforge_export import write_attackforge_bundle
+            if __package__:
+                from .attackforge_export import write_attackforge_bundle
+            else:
+                from attackforge_export import write_attackforge_bundle
             write_attackforge_bundle(result, account_context, evidence)
     except Exception:
         (result / "INCOMPLETE.txt").write_text("Report generation failed; outputs in this directory may be incomplete.\n", encoding="utf-8")
@@ -337,7 +370,10 @@ def main(argv=None) -> int:
         if (args.account_context or args.evidence) and not args.attackforge:
             raise ValueError('--account-context and --evidence require --attackforge')
         if args.excel:
-            from excel_export import require_xlsxwriter
+            if __package__:
+                from .excel_export import require_xlsxwriter
+            else:
+                from excel_export import require_xlsxwriter
             require_xlsxwriter()
         if not args.separator or "\n" in args.separator or "\r" in args.separator:
             raise ValueError("Separator must be nonempty and cannot contain a newline.")
@@ -352,7 +388,10 @@ def main(argv=None) -> int:
             if args.inputs or args.format != 'auto' or args.separator != ':' or args.password_field is not None:
                 raise ValueError('--potofgold-run supplies inputs, format, separator, and field from its manifest; do not override them')
             ui.update({'phase': 'preprocess', 'label': 'Verifying potofgold export manifest'})
-            from potofgold_bridge import resolve_run
+            if __package__:
+                from .potofgold_bridge import resolve_run
+            else:
+                from potofgold_bridge import resolve_run
             selected, args.format, separator, args.password_field, preprocessing = resolve_run(args.potofgold_run, args.potofgold_view)
             args.inputs = [str(selected)]
         else:
@@ -362,7 +401,10 @@ def main(argv=None) -> int:
         fmt = args.format
         inventory, type_map, recoveries = None, None, []
         if args.inventory:
-            from account_inventory import load_inventory, load_directory_context, inventory_type_map, correlate
+            if __package__:
+                from .account_inventory import load_inventory, load_directory_context, inventory_type_map, correlate
+            else:
+                from account_inventory import load_inventory, load_directory_context, inventory_type_map, correlate
             ui.update({'phase': 'inventory', 'label': 'Loading account inventory and directory context'})
             inventory = load_inventory(args.inventory, args.inventory_domain)
             load_directory_context(inventory, args.directory_context)

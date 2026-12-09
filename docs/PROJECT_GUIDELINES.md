@@ -3,6 +3,8 @@
 The reusable [Brokendata Project Build skill](../skills/brokendata-project-build/SKILL.md)
 contains the [shared conventions](../skills/brokendata-project-build/references/project-guidelines.md)
 for branding, CLI/GUI presentation, documentation, synthetic demos, and releases.
+They also cover compact README info bars, friendly user-facing copy, and
+`pyproject.toml` defaults for Python tools.
 It includes profiles for perp, potofgold, tool2attackforge, cdescan, and the local
 Playlist Doctor project, plus a starting outline for future tools.
 

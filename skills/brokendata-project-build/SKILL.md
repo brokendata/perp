@@ -2,7 +2,7 @@
 name: brokendata-project-build
 description: Build, update, or prepare releases of Brokendata tools with consistent branding, terminal or GUI behaviour, documentation, synthetic demos, and packaging. Use for new tools and cross-project consistency work; not for running assessments, converting customer data, or publishing without authorization.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Brokendata project build
@@ -12,7 +12,10 @@ runtime, architecture, output contracts, and existing user choices. Consistency
 does not require converting a GUI into a CLI or adding integrations everywhere.
 
 Read [project-guidelines.md](references/project-guidelines.md) for implementation
-and release conventions. For an existing tool, read its entry in
+and release conventions. Use [readme-style.md](references/readme-style.md) for
+the compact info bar and friendly user-facing copy. For Python project metadata
+or installation work, read [python-packaging.md](references/python-packaging.md).
+For an existing tool, read its entry in
 [projects.md](references/projects.md), then verify the current repository metadata,
 README, project instructions, entry points, and relevant tests. The catalogue is
 orientation, not an assertion of current version or permission to change siblings.

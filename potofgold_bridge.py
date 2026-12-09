@@ -2,7 +2,10 @@
 import hashlib
 import json
 from pathlib import Path
-from potfile_parser import PARSER_REVISION
+if __package__:
+    from .potfile_parser import PARSER_REVISION
+else:
+    from potfile_parser import PARSER_REVISION
 
 
 def resolve_run(directory, view='entries'):

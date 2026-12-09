@@ -5,7 +5,10 @@ Raw digest length alone is deliberately insufficient. Extend SIGNATURES with
 specific complete representations instead of broad prefix/length guesses.
 """
 import re
-from potfile_parser import STRUCTURES
+if __package__:
+    from .potfile_parser import STRUCTURES
+else:
+    from potfile_parser import STRUCTURES
 
 UNKNOWN = 'Unknown / ambiguous'
 PLAINTEXT = 'Plaintext (no hash)'

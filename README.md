@@ -1,26 +1,29 @@
 ![perp — mask-letter logo](docs/branding/perp-logo.png)
 
+[![Release](https://img.shields.io/github/v/release/brokendata/perp)](https://github.com/brokendata/perp/releases/latest)
+[![Python requirement](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#installation)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-64748b)](#installation)
+
 # 🔐 Password Excel(lent) Reporting Python
 
 **Cracked passwords. Clear patterns. Colourful reports.**
 
-PERP (Password Excel(lent) Reporting Python) is a tool for extracting information
-from hashcat or john potfiles and generates a dashboard report (exportable to Excel),
-providing a holistic and eye catching visual representation of cracked passwords and
-patterns contained in them. Plaintext password lists are supported too.
+Turn recovered passwords from Hashcat or John potfiles into an interactive,
+offline dashboard. Explore password patterns, character sets, and account risk,
+then share the results as HTML or an optional Excel workbook. Plaintext password
+lists are welcome too.
 
 [🚀 Quick start](#quick-start) · [⚙️ Options](#options) · [📊 Screenshots](#see-it-in-action) · [🔗 AttackForge](#attackforge) · [📜 History](#history)
 
-## Release 1.2
+## Release 1.3
 
 Independent cleanup and reporting, offline on Linux, macOS, and Windows.
 Requires Python 3.10+; Excel export remains optional.
 
-- 🖥️ **Terminal identity:** mask-letter banner, running version, real progress, and optional plain output.
-- 🪙 **Bring clean inputs:** import standalone potofgold runs with checked output hashes and saved parsing settings.
-- 🧬 **Keep password bytes intact:** lossless hex-wordlist input and shared BOM/record-ending safeguards.
-- 📊 **Measure account exposure:** enabled/disabled recovery, password history, credential reuse, and LM tracking.
-- 🎨 **Explore and export:** interactive offline charts, light/dark themes, Excel, and AttackForge review bundles.
+- 📦 **Install with pipx:** use the `perp` command, with optional Excel support.
+- 🪙 **Keep companions independent:** install alongside potofgold and exchange cleaned results.
+- 🧭 **Get started faster:** clearer guides and release, Python and platform badges.
+- 🎬 **Preview the workflow:** refreshed terminal demonstration for v1.3.
 
 [Full changelog](CHANGELOG.md)
 
@@ -58,13 +61,27 @@ paced for readability. [Download the asciicast](docs/media/terminal-demo.cast).
 
 ## Installation
 
+Requires Python 3.10+ on Linux, macOS, or Windows. From a cloned checkout,
+you can also install the `perp` command in an isolated environment with pipx:
+
+```bash
+pipx install .
+perp --help
+# Optional Excel support
+pipx install '.[excel]'
+```
+
+Choose the standard or Excel-enabled installation. For an existing pipx install,
+use `pipx upgrade perp` after updating the checkout.
+
+
 ### Kali Linux
 
 Prefer **apt** for Kali's externally managed Python environment:
 
 ```bash
 sudo apt update
-sudo apt install python3
+sudo apt install python3 pipx
 # Optional Excel export
 sudo apt install python3-xlsxwriter
 ```
@@ -385,21 +402,7 @@ Windows, adding interactive HTML dashboards, light and dark themes, broader
 input support, hash-type reporting, and AttackForge export workflows while
 retaining optional Excel output.
 
-## Development
+## Contributing
 
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-[Changelog](CHANGELOG.md) · [Sample files](sample/README.md) · [External wordlists](WORDLISTS.md)
-
-
-## Development guidance
-
-See the [cross-project build guidance](docs/PROJECT_GUIDELINES.md) for consistent
-branding, CLI/GUI behaviour, demos, and releases across Brokendata tools.
-
-Rebuild the README logo and terminal media with
-`python3 scripts/build_terminal_demo.py`. Only the media builder needs Pillow:
-use `sudo apt install python3-pil` on Kali, or install `Pillow` in a development
-virtual environment on macOS/Windows. Standard perp reports need no extra package.
+See [development and packaging](docs/development.md) for tests, rebuilding demos,
+and release preparation.

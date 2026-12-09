@@ -71,3 +71,7 @@ Thumbs.db
 
 # Reviewed synthetic terminal fixture
 !/sample/terminal/recovery.potfile
+
+# Python package builds
+/build/
+/*.egg-info/

@@ -25,7 +25,10 @@ def validate_export(rows, summary):
                 raise ValueError(f'{name} contains text longer than Excel\'s {MAX_TEXT:,}-character cell limit; omit --excel to preserve it in HTML/JSON/CSV.')
     risk = summary.get('account_risk')
     if risk:
-        from account_inventory import account_csv_rows
+        if __package__:
+            from .account_inventory import account_csv_rows
+        else:
+            from account_inventory import account_csv_rows
         for name, data in [('Accounts', account_csv_rows(risk)), ('History', risk['history']), ('Reuse', risk['reuse_groups'])]:
             if len(data) >= MAX_ROWS:
                 raise ValueError(f'{name} exceeds Excel row limits; omit --excel')
@@ -35,7 +38,10 @@ def validate_export(rows, summary):
 
 
 def write_account_sheets(book, risk):
-    from account_inventory import account_csv_rows
+    if __package__:
+        from .account_inventory import account_csv_rows
+    else:
+        from account_inventory import account_csv_rows
     header = book.add_format({'bold': True, 'bg_color': '#087966', 'font_color': '#ffffff', 'text_wrap': True})
     literal = book.add_format({'num_format': '@', 'text_wrap': True, 'valign': 'top'})
     percent = book.add_format({'num_format': '0.0%'})

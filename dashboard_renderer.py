@@ -117,7 +117,10 @@ def dashboard(rows, summary):
         charts = '<p class="note">No recovery input records supplied. Account findings are based on the inventory and known empty NT passwords.</p>'
     account_html = ''
     if summary.get('account_risk'):
-        from account_dashboard import render_accounts
+        if __package__:
+            from .account_dashboard import render_accounts
+        else:
+            from account_dashboard import render_accounts
         account_html = render_accounts(summary['account_risk'], chart, summary.get('candidate_seeds_exported', False))
     sources = "".join(
         f'<tr><th scope="row">{escape(source["path"])}</th><td data-label="Format">{escape(source["format"])}</td>'

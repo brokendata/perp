@@ -1,0 +1,22 @@
+# Example for a new src-layout CLI. Adapt names and the Python requirement.
+# The version comes from src/example_tool/_version.py without importing the app.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "example-tool"
+dynamic = ["version"]
+description = "Turn input files into useful results"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+example-tool = "example_tool.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "example_tool._version.__version__"}

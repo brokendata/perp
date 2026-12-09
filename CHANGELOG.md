@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3
+
+- Install the `perp` command with pipx, including optional Excel support.
+- Clearer project info bar and user guides.
+- Install alongside potofgold with independent package modules and bundled offline report resources.
+- Refreshed terminal demonstration for v1.3.
+
+
 ## 1.2
 
 - README mask-letter logo and reproducible synthetic terminal GIF/asciicast.

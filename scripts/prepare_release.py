@@ -1,4 +1,5 @@
 """Build a local, allowlisted release archive without Git or network access."""
+import argparse
 import hashlib
 import json
 import re
@@ -8,6 +9,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
+    'pyproject.toml', 'MANIFEST.in', '__init__.py', '_version.py',
+    'docs/development.md', 'AGENTS.md',
     '.gitignore', 'README.md', 'CHANGELOG.md', 'WORDLISTS.md',
     'perp.py', 'terminal_ui.py', 'tests/test_terminal_ui.py',
     'scripts/build_terminal_demo.py', 'docs/branding/perp-logo.png',
@@ -19,6 +22,9 @@ FILES = (
     'skills/brokendata-project-build/references/project-guidelines.md',
     'skills/brokendata-project-build/references/projects.md',
     'skills/brokendata-project-build/references/new-project.md',
+    'skills/brokendata-project-build/references/readme-style.md',
+    'skills/brokendata-project-build/references/python-packaging.md',
+    'skills/brokendata-project-build/assets/pyproject-cli.toml',
     'potfile_parser.py', 'potfile_io.py', 'potofgold_bridge.py',
     'docs/potofgold-workflow.md', 'tests/test_potfile_io.py', 'tests/test_potofgold_bridge.py', 'hash_types.py', 'dashboard_renderer.py', 'excel_export.py',
     'account_inventory.py', 'account_dashboard.py', 'docs/account-inventory.md', 'scripts/build_account_sample.py',
@@ -53,6 +59,9 @@ FILES = (
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output-dir', type=Path, default=ROOT/'dist', help='Destination for newly built release archives')
+    args = parser.parse_args()
     import sys
     sys.path.insert(0, str(ROOT))
     from perp import VERSION
@@ -88,8 +97,8 @@ def main():
             raise ValueError(f'Potential personal path or credential in {name}; review required')
         contents[name] = data
 
-    output = ROOT / 'dist'
-    output.mkdir(exist_ok=True)
+    output = args.output_dir.resolve()
+    output.mkdir(parents=True, exist_ok=True)
     archive_path = output / f'perp-{VERSION}.zip'
     with ZipFile(archive_path, 'w', compression=ZIP_DEFLATED) as archive:
         for name, data in sorted(contents.items()):

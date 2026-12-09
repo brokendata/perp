@@ -10,6 +10,9 @@ document a deliberate exception instead of silently imposing a new convention.
   Put the real logo asset near the top of the README with meaningful alt text;
   do not rely on an emoji font for essential branding. CLI art should reflect
   that identity and remain legible as plain ASCII in a narrow terminal.
+- Follow the [README style](readme-style.md): a compact info bar below the logo,
+  friendly copy focused on what people can do, and detailed build instructions
+  in contributor documentation. Keep badges factual and useful.
 - Keep the main README useful on the GitHub landing page: purpose, quick start,
   install, clearly listed options, real preview, and a short release summary.
   Use relevant icons sparingly. Move detailed format/integration instructions
@@ -23,6 +26,10 @@ document a deliberate exception instead of silently imposing a new convention.
 
 ## Runtime and installation
 
+- Use `pyproject.toml` by default for new Python tools. Put project metadata,
+  the Python requirement, dependencies, and real entry points there; keep the
+  running version and packaging metadata consistent. Follow the
+  [packaging guide](python-packaging.md) for existing scripts and GUI projects.
 - Inspect each project's runtime declaration; do not make every tool use the
   same Python minimum or add a PowerShell launcher to a working Python tool.
   State the platforms actually supported. Linux-only external dependencies do

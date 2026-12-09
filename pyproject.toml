@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "perp"
+dynamic = ["version"]
+description = "Explore recovered passwords in an offline dashboard"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+perp = "perp.perp:main"
+
+[project.urls]
+Repository = "https://github.com/brokendata/perp"
+Issues = "https://github.com/brokendata/perp/issues"
+Changelog = "https://github.com/brokendata/perp/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+packages = ["perp"]
+package-dir = {"perp" = "."}
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {attr = "perp._version.__version__"}
+
+[tool.setuptools.package-data]
+perp = ["web/*.html", "web/*.css", "web/*.js", "web/logo.txt", "skills/perp-attackforge/scripts/bundle.py"]
+
+[project.optional-dependencies]
+excel = ["XlsxWriter>=3.2,<4"]
+media = ["Pillow>=10"]
+dev = ["build", "Pillow>=10"]
